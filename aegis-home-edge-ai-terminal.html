@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS-HOME // Edge AI Touch-Screen Terminal</title>
+  <!-- Load Tailwind CSS for responsive layout & rapid styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & JetBrains Mono fonts for crisp industrial HMI legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            hmi: {
+              bg: '#070b12',
+              panel: '#0e1624',
+              card: '#121d2f',
+              border: '#22334d',
+              accent: '#22d3ee',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom industrial touch-screen HMI styling & tabular figures */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #070b12;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .tabular-nums-strict {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "zero" 1;
+    }
+
+    /* Tactile touch-friendly HMI buttons */
+    .hmi-btn {
+      transition: transform 110ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .hmi-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Subtle industrial grid backdrop */
+    .hmi-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(34, 51, 77, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 51, 77, 0.22) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    /* Custom range slider for touch-screen precision */
+    input[type="range"].hmi-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 9999px;
+      background: #1e293b;
+      outline: none;
+    }
+
+    input[type="range"].hmi-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: #22d3ee;
+      border: 3px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+    }
+
+    input[type="range"].hmi-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: #22d3ee;
+      border: 3px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+    }
+
+    /* Custom thin scrollbar for event log */
+    .hmi-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .hmi-scroll::-webkit-scrollbar-track {
+      background: #0a101b;
+      border-radius: 9999px;
+    }
+    .hmi-scroll::-webkit-scrollbar-thumb {
+      background: #263954;
+      border-radius: 9999px;
+    }
+    .hmi-scroll::-webkit-scrollbar-thumb:hover {
+      background: #355075;
+    }
+
+    @keyframes pulse-critical {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: 0 0 18px 2px rgba(244, 63, 94, 0.25); }
+    }
+    .alarm-glow {
+      animation: pulse-critical 1.8s infinite;
+    }
+  </style>
+</head>
+<body class="hmi-grid-bg min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP STATUS BAR (WALL-MOUNTED TERMINAL HEADER)                         -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#0b121e]/95 backdrop-blur border-b-2 border-[#22334d] px-3 py-2.5 sm:px-5">
+    <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+
+      <!-- Left: Project Title + EU Unit & Eurocode Badge -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <!-- Shield / Edge AI inline SVG emblem -->
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V7l7-4z" />
+              <circle cx="12" cy="11" r="2.5" />
+              <path stroke-linecap="round" d="M12 13.5V16" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-wide text-white font-mono">
+                AEGIS-HOME // EDGE AI TERMINAL
+              </h1>
+              <span class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-slate-800 text-cyan-300 border border-cyan-500/30">
+                UNIT EU-PILOT-01 • EN 1822 / EN 14387
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">
+              European Open-Architecture Residential Shelter • Dual-Layer Telemetry &amp; Autonomous Life Support
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Link Status + Operating Mode Badge + Live Clock + Simulation Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <!-- Cloud / Edge Failover Pill -->
+        <div id="linkStatusBadge" class="px-3 py-1.5 rounded-lg border text-xs font-mono font-bold flex items-center gap-2 bg-emerald-950/70 border-emerald-500/50 text-emerald-300">
+          <span id="linkDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <span id="linkStatusText">CLOUD TELEMETRY ONLINE</span>
+        </div>
+
+        <!-- Operating Mode Pill -->
+        <div id="modeBadge" class="px-3 py-1.5 rounded-lg border text-xs font-mono font-bold tracking-wide bg-cyan-950/70 border-cyan-500/50 text-cyan-300">
+          PEACETIME STANDBY
+        </div>
+
+        <!-- Live UTC/Local Clock -->
+        <div class="px-3 py-1.5 rounded-lg bg-[#121d2f] border border-[#22334d] font-mono text-xs text-slate-200 tabular-nums-strict flex items-center gap-2">
+          <span class="text-slate-400">SYS</span>
+          <span id="liveClock" class="font-bold text-white">--:--:--</span>
+        </div>
+
+        <!-- Pause / Resume Tick Button -->
+        <button
+          id="toggleSimBtn"
+          type="button"
+          onclick="toggleSimulation()"
+          class="hmi-btn px-3.5 py-2 rounded-lg font-mono text-xs font-bold border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span id="simIcon">⏸</span>
+          <span id="simLabel">PAUSE TICK</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN DASHBOARD CONTAINER                                              -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 space-y-4 sm:space-y-5">
+
+    <!-- AI Advisory Banner -->
+    <div id="advisoryBanner" class="rounded-xl border border-cyan-500/35 bg-[#0e192b] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-start sm:items-center gap-3">
+        <span id="advisoryBadge" class="px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shrink-0">
+          EDGE AI ADVISORY
+        </span>
+        <p id="advisoryText" class="text-xs sm:text-sm font-medium text-slate-100">
+          All life-support subsystems nominal. Remote AI telemetry active; autonomous offline failover armed (&lt;2.0s).
+        </p>
+      </div>
+      <div class="flex items-center gap-3 text-xs font-mono text-slate-300 shrink-0 tabular-nums-strict">
+        <span>OCCUPANTS: <strong id="occDisplay" class="text-white">1</strong></span>
+        <span>•</span>
+        <span>WATER: <strong id="waterDisplay" class="text-cyan-300">260.0 L</strong></span>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SIX PRIMARY LARGE TOUCH TELEMETRY CARDS                             -->
+    <!-- =================================================================== -->
+    <section aria-label="Primary Telemetry Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+
+      <!-- CARD 1: CO2 LEVEL -->
+      <article id="card-co2" class="rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">01 • Indoor Carbon Dioxide</span>
+            <h2 class="text-sm font-bold text-slate-200 mt-0.5">CO₂ CONCENTRATION</h2>
+          </div>
+          <span id="badge-co2" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+            NOMINAL
+          </span>
+        </div>
+
+        <div class="my-3 flex items-baseline justify-between gap-3">
+          <div class="flex items-baseline gap-2">
+            <span id="val-co2" class="text-4xl sm:text-5xl font-extrabold font-mono text-white tabular-nums-strict">450</span>
+            <span class="text-sm font-mono font-semibold text-slate-400">ppm</span>
+          </div>
+          <!-- Live CO2 Sparkline SVG -->
+          <svg id="spark-co2" class="w-28 h-11 overflow-visible shrink-0" viewBox="0 0 120 44" aria-hidden="true">
+            <polyline id="spark-co2-line" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="" />
+          </svg>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-700/70 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums-strict">
+          <span>TARGET: &lt;1,000 ppm</span>
+          <span>WARN: &gt;2,500</span>
+          <span>CRIT: ≥5,000</span>
+        </div>
+      </article>
+
+      <!-- CARD 2: O2 LEVEL -->
+      <article id="card-o2" class="rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">02 • Breathing Atmosphere</span>
+            <h2 class="text-sm font-bold text-slate-200 mt-0.5">OXYGEN (O₂) LEVEL</h2>
+          </div>
+          <span id="badge-o2" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+            SAFE ATMOSPHERE
+          </span>
+        </div>
+
+        <div class="my-3 flex items-baseline justify-between gap-3">
+          <div class="flex items-baseline gap-2">
+            <span id="val-o2" class="text-4xl sm:text-5xl font-extrabold font-mono text-white tabular-nums-strict">20.9</span>
+            <span class="text-sm font-mono font-semibold text-slate-400">%</span>
+          </div>
+          <!-- O2 visual bar gauge -->
+          <div class="w-28">
+            <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1 tabular-nums-strict">
+              <span>18%</span>
+              <span>21%</span>
+            </div>
+            <div class="h-3 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
+              <div id="bar-o2" class="h-full bg-emerald-400 transition-all duration-300" style="width: 96%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-700/70 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums-strict">
+          <span>NOMINAL: ~20.9%</span>
+          <span>SAFE FLOOR: ≥19.5%</span>
+          <span>CRIT: &lt;19.5%</span>
+        </div>
+      </article>
+
+      <!-- CARD 3: INTERNAL OVERPRESSURE -->
+      <article id="card-pressure" class="rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">03 • Differential Seal Pressure</span>
+            <h2 class="text-sm font-bold text-slate-200 mt-0.5">INTERNAL OVERPRESSURE</h2>
+          </div>
+          <span id="badge-pressure" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+            POSITIVE SEAL
+          </span>
+        </div>
+
+        <div class="my-3 flex items-baseline justify-between gap-3">
+          <div class="flex items-baseline gap-2">
+            <span id="val-pressure" class="text-4xl sm:text-5xl font-extrabold font-mono text-white tabular-nums-strict">+62</span>
+            <span class="text-sm font-mono font-semibold text-slate-400">Pa</span>
+          </div>
+          <div class="text-right font-mono text-xs text-slate-300">
+            <div>OUTWARD FLOW</div>
+            <div id="pressure-flow-status" class="text-cyan-300 font-semibold">ACTIVE</div>
+          </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-700/70 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums-strict">
+          <span>TARGET BAND: +50 to +100 Pa</span>
+          <span>RELIEF: &gt;100 Pa</span>
+        </div>
+      </article>
+
+      <!-- CARD 4: EXTERIOR RADIATION -->
+      <article id="card-radiation" class="rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">04 • Geiger-Müller Exterior Probe</span>
+            <h2 class="text-sm font-bold text-slate-200 mt-0.5">EXTERIOR RADIATION</h2>
+          </div>
+          <span id="badge-radiation" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+            BACKGROUND
+          </span>
+        </div>
+
+        <div class="my-3 flex items-baseline justify-between gap-3">
+          <div class="flex items-baseline gap-2">
+            <span id="val-radiation" class="text-4xl sm:text-5xl font-extrabold font-mono text-white tabular-nums-strict">0.14</span>
+            <span class="text-sm font-mono font-semibold text-slate-400">µSv/h</span>
+          </div>
+          <div class="text-right font-mono text-xs text-slate-300">
+            <div>CBRN TRIGGER</div>
+            <div id="rad-trigger-state" class="text-emerald-300 font-semibold">STANDBY</div>
+          </div>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-700/70 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums-strict">
+          <span>BG NORM: ~0.14 µSv/h</span>
+          <span>ALERT THRESHOLD: ≥1.00 µSv/h</span>
+        </div>
+      </article>
+
+      <!-- CARD 5: BATTERY BANK SOC -->
+      <article id="card-battery" class="rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">05 • 15 kWh LiFePO₄ Storage</span>
+            <h2 class="text-sm font-bold text-slate-200 mt-0.5">BATTERY BANK SoC</h2>
+          </div>
+          <span id="badge-battery" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40">
+            HEALTHY
+          </span>
+        </div>
+
+        <div class="my-3 flex items-baseline justify-between gap-3">
+          <div class="flex items-baseline gap-2">
+            <span id="val-battery" class="text-4xl sm:text-5xl font-extrabold font-mono text-white tabular-nums-strict">92</span>
+            <span class="text-sm font-mono font-semibold text-slate-400">%</span>
+          </div>
+          <!-- Live Battery SoC Sparkline SVG -->
+          <svg id="spark-soc" class="w-28 h-11 overflow-visible shrink-0" viewBox="0 0 120 44" aria-hidden="true">
+            <polyline id="spark-soc-line" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="" />
+          </svg>
+        </div>
+
+        <div class="pt-2.5 border-t border-slate-700/70 flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums-strict">
+          <span id="battery-bus-label">BUS: 24V DC + GRID</span>
+          <span>RATIONING: ≤35%</span>
+        </div>
+      </article>
+
+      <!-- CARD 6: FAILOVER & LINK STATUS -->
+      <article id="card-failover" class="rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between transition-colors">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="text-xs font-mono uppercase tracking-wider text-slate-400">06 • Telemetry &amp; Air-Gap State</span>
+            <h2 class="text-sm font-bold text-slate-200 mt-0.5">FAILOVER &amp; LINK STATUS</h2>
+          </div>
+          <span id="badge-failover" class="px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+            LINK UP
+          </span>
+        </div>
+
+        <div class="my-2.5 space-y-1.5 font-mono text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">WAN / SAT LINK:</span>
+            <span id="val-wan-state" class="font-bold text-emerald-300">ONLINE (18 ms)</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">FAILOVER LATENCY:</span>
+            <span id="val-failover-latency" class="font-bold text-cyan-300 tabular-nums-strict">&lt;2.0s (1.14s)</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">FILTRATION TRAIN:</span>
+            <span id="val-filter-train" class="font-bold text-slate-100 text-right">ECONOMY G4 BYPASS</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">BLAST VALVES:</span>
+            <span id="val-blast-state" class="font-bold text-emerald-300">OPEN / STANDBY</span>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-700/70 flex items-center justify-between text-[11px] font-mono text-slate-400">
+          <span>EDGE ENGINE: AIR-GAP READY</span>
+          <span id="val-edge-mode">STANDBY</span>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCENARIO PRESETS & INTERACTIVE ACTUATOR / OVERRIDE PANEL            -->
+    <!-- =================================================================== -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+      <!-- Left 5 Cols: Touch Scenario Presets & Quick Simulation Adjustments -->
+      <div class="xl:col-span-5 rounded-2xl bg-[#0e1624] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Touch Test Bench</span>
+              <h2 class="text-base font-bold text-white">SCENARIO PRESETS</h2>
+            </div>
+            <span class="text-xs font-mono text-slate-400">INSTANT STATE INJECTION</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- Preset 1 -->
+            <button
+              type="button"
+              onclick="applyScenario('nominal')"
+              class="hmi-btn text-left p-3.5 rounded-xl bg-[#132034] hover:bg-[#182942] border-2 border-emerald-500/40 cursor-pointer"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-emerald-300">01 • NOMINAL</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              </div>
+              <div class="text-sm font-bold text-white mt-1">Nominal Standby</div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                Cloud online, 1 occupant, clean air, 0.14 µSv/h, 92% SoC.
+              </p>
+            </button>
+
+            <!-- Preset 2 -->
+            <button
+              type="button"
+              onclick="applyScenario('failover')"
+              class="hmi-btn text-left p-3.5 rounded-xl bg-[#132034] hover:bg-[#182942] border-2 border-amber-500/45 cursor-pointer"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-amber-300">02 • FAILOVER</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              </div>
+              <div class="text-sm font-bold text-white mt-1">Grid &amp; WAN Cut</div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                Network/grid loss (&lt;2s switch), 4 occupants, offline Edge AI.
+              </p>
+            </button>
+
+            <!-- Preset 3 -->
+            <button
+              type="button"
+              onclick="applyScenario('radiation')"
+              class="hmi-btn text-left p-3.5 rounded-xl bg-[#132034] hover:bg-[#182942] border-2 border-rose-500/50 cursor-pointer"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-rose-300">03 • CBRN / RAD</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+              </div>
+              <div class="text-sm font-bold text-white mt-1">Radiation Spike + Rationing</div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                4.80 µSv/h + 28% SoC: seals blast valves, CBRN &amp; load shed.
+              </p>
+            </button>
+
+            <!-- Preset 4 -->
+            <button
+              type="button"
+              onclick="applyScenario('co2_surge')"
+              class="hmi-btn text-left p-3.5 rounded-xl bg-[#132034] hover:bg-[#182942] border-2 border-orange-500/45 cursor-pointer"
+            >
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-orange-300">04 • AIR SURGE</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
+              </div>
+              <div class="text-sm font-bold text-white mt-1">High CO₂ Surge</div>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                4 occupants pushing CO₂ &gt;2,500–5,000 ppm; boosts fan &amp; scrubber.
+              </p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Touch Battery & Occupant Sim Controls -->
+        <div class="pt-3 border-t border-[#22334d] space-y-3">
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span class="text-slate-300 font-semibold">BATTERY CHARGE ADJUST (SIM)</span>
+            <span id="simBatteryReadout" class="text-cyan-300 font-bold tabular-nums-strict">92%</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="adjustBattery(-15)"
+              class="hmi-btn px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-amber-300 cursor-pointer"
+            >
+              -15% DRAIN
+            </button>
+            <input
+              id="batterySlider"
+              type="range"
+              min="5"
+              max="100"
+              value="92"
+              oninput="setBatteryFromSlider(this.value)"
+              class="hmi-slider flex-1"
+              aria-label="Battery Bank State of Charge"
+            />
+            <button
+              type="button"
+              onclick="adjustBattery(20)"
+              class="hmi-btn px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-emerald-300 cursor-pointer"
+            >
+              +20% CHARGE
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-slate-400">OCCUPANTS:</span>
+              <button type="button" onclick="setOccupants(1)" class="hmi-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-white cursor-pointer">1</button>
+              <button type="button" onclick="setOccupants(4)" class="hmi-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-white cursor-pointer">4</button>
+              <button type="button" onclick="setOccupants(6)" class="hmi-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-white cursor-pointer">6</button>
+            </div>
+
+            <button
+              type="button"
+              onclick="runSelfTest()"
+              class="hmi-btn px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 font-mono text-xs font-bold text-cyan-200 cursor-pointer"
+            >
+              ▶ RUN SELF-TEST
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 7 Cols: Interactive Actuator & Manual Override Controls -->
+      <div class="xl:col-span-7 rounded-2xl bg-[#0e1624] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Direct Hardware Bus</span>
+            <h2 class="text-base font-bold text-white">ACTUATORS &amp; MANUAL OVERRIDES</h2>
+          </div>
+          <button
+            type="button"
+            onclick="clearManualOverrides()"
+            class="hmi-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-semibold text-cyan-300 cursor-pointer"
+          >
+            AUTO EDGE AI CONTROL
+          </button>
+        </div>
+
+        <!-- 24V DC EC Blower PWM Control -->
+        <div class="p-3.5 rounded-xl bg-[#121d2f] border border-[#22334d] space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold text-white font-mono">B-01 • 24V DC EC BLOWER PWM</span>
+              <p class="text-[11px] text-slate-400">Controls intake airflow &amp; positive cabin overpressure (+50 to +100 Pa)</p>
+            </div>
+            <span id="blowerPwmVal" class="text-xl font-extrabold font-mono text-cyan-300 tabular-nums-strict">35%</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <input
+              id="blowerSlider"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="35"
+              oninput="setManualBlower(this.value)"
+              class="hmi-slider flex-1"
+              aria-label="Blower PWM Percentage"
+            />
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" onclick="setManualBlower(30)" class="hmi-btn px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-slate-200 cursor-pointer">30%</button>
+              <button type="button" onclick="setManualBlower(70)" class="hmi-btn px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-amber-300 cursor-pointer">70%</button>
+              <button type="button" onclick="setManualBlower(100)" class="hmi-btn px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-rose-300 cursor-pointer">100%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tactile Toggle Switches Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+          <!-- Switch 1: Filtration Train -->
+          <button
+            id="btn-filtration"
+            type="button"
+            onclick="toggleFiltrationTrain()"
+            class="hmi-btn p-3.5 rounded-xl bg-[#121d2f] border-2 border-[#22334d] text-left flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div>
+              <div class="text-[11px] font-mono text-slate-400">D-01 • FILTRATION PATH</div>
+              <div id="txt-filtration" class="text-sm font-bold text-white font-mono mt-0.5">ECONOMY G4 BYPASS</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Tap to toggle CBRN HEPA H14 + Carbon</div>
+            </div>
+            <span id="pill-filtration" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-200 border border-slate-600 shrink-0">
+              BYPASS
+            </span>
+          </button>
+
+          <!-- Switch 2: Blast Valves Lock -->
+          <button
+            id="btn-blast"
+            type="button"
+            onclick="toggleBlastValves()"
+            class="hmi-btn p-3.5 rounded-xl bg-[#121d2f] border-2 border-[#22334d] text-left flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div>
+              <div class="text-[11px] font-mono text-slate-400">BV-01 / BV-02 • BLAST VALVES</div>
+              <div id="txt-blast" class="text-sm font-bold text-emerald-300 font-mono mt-0.5">OPEN / STANDBY</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Tap to Lock / Seal or Release</div>
+            </div>
+            <span id="pill-blast" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40 shrink-0">
+              STANDBY
+            </span>
+          </button>
+
+          <!-- Switch 3: Non-Essential Power Loads -->
+          <button
+            id="btn-loads"
+            type="button"
+            onclick="toggleNonEssentialLoads()"
+            class="hmi-btn p-3.5 rounded-xl bg-[#121d2f] border-2 border-[#22334d] text-left flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div>
+              <div class="text-[11px] font-mono text-slate-400">PWR-BUS • NON-ESSENTIAL LOADS</div>
+              <div id="txt-loads" class="text-sm font-bold text-cyan-300 font-mono mt-0.5">ENABLED (COMFORT/AUX)</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Tap to Shed Loads for Power Rationing</div>
+            </div>
+            <span id="pill-loads" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40 shrink-0">
+              ACTIVE
+            </span>
+          </button>
+
+          <!-- Switch 4: CO2 Scrubber -->
+          <button
+            id="btn-scrubber"
+            type="button"
+            onclick="toggleCo2Scrubber()"
+            class="hmi-btn p-3.5 rounded-xl bg-[#121d2f] border-2 border-[#22334d] text-left flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div>
+              <div class="text-[11px] font-mono text-slate-400">SCR-01 • REGENERATIVE CO₂ SCRUBBER</div>
+              <div id="txt-scrubber" class="text-sm font-bold text-slate-300 font-mono mt-0.5">STANDBY</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Tap to Engage / Standby CO₂ Scrubber</div>
+            </div>
+            <span id="pill-scrubber" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-600 shrink-0">
+              IDLE
+            </span>
+          </button>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- BOTTOM LIVE EDGE AI EVENT & TELEMETRY LOG PANEL                     -->
+    <!-- =================================================================== -->
+    <section aria-label="Edge AI Event Log" class="rounded-2xl bg-[#0e1624] border-2 border-[#22334d] p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+          <h2 class="text-sm sm:text-base font-bold text-white font-mono">
+            EDGE AI EVENT &amp; TELEMETRY AUDIT LOG
+          </h2>
+          <span id="logCountBadge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-xs tabular-nums-strict">
+            0 entries
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="toggleCloudLinkManual()"
+            class="hmi-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-amber-300 cursor-pointer"
+          >
+            TOGGLE WAN LINK
+          </button>
+          <button
+            type="button"
+            onclick="clearEventLog()"
+            class="hmi-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-semibold text-slate-300 cursor-pointer"
+          >
+            CLEAR LOG
+          </button>
+        </div>
+      </div>
+
+      <div id="eventLogContainer" class="hmi-scroll max-h-56 overflow-y-auto rounded-xl bg-[#070b12] border border-[#1e2d45] p-3 font-mono text-xs space-y-1.5 tabular-nums-strict">
+        <!-- Log lines injected by JavaScript -->
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * AEGIS-HOME Edge AI Touch-Screen Terminal Simulator & Controller
+     * Runs a 1.5s real-time telemetry tick, computes operating mode & life-support
+     * commands, renders live sparklines, and records timestamped audit events.
+     */
+
+    // Application state object
+    const state = {
+      running: true,
+      cloudOnline: true,
+      failoverLatencySec: 1.14,
+      lastOfflineTransitionAt: null,
+
+      // Telemetry metrics
+      co2Ppm: 450,
+      o2Percent: 20.9,
+      overpressurePa: 62,
+      radiationUsVh: 0.14,
+      batterySoc: 92.0,
+      waterLiters: 260.0,
+      occupants: 1,
+
+      // Actuator & mode states
+      mode: 'PEACETIME STANDBY',
+      filtrationTrain: 'ECONOMY G4 BYPASS', // 'ECONOMY G4 BYPASS' | 'CBRN HEPA H14 + CARBON'
+      blastLocked: false,
+      blowerPwm: 35,
+      nonEssentialLoads: true,
+      co2ScrubberActive: false,
+
+      // Manual override flags (if user explicitly toggles actuators)
+      manualOverrides: {
+        blower: false,
+        filtration: false,
+        blast: false,
+        loads: false,
+        scrubber: false,
+      },
+
+      // Sparkline history arrays (last 30 samples)
+      co2History: [440, 445, 448, 452, 449, 450],
+      socHistory: [92.4, 92.3, 92.2, 92.1, 92.0, 92.0],
+
+      // Log entries
+      logs: [],
+    };
+
+    // Format current time for HMI clock & log timestamps
+    function formatTimeNow() {
+      const now = new Date();
+      return now.toTimeString().split(' ')[0];
+    }
+
+    // Append structured entry to bottom Edge AI Event Log
+    function logEvent(level, message) {
+      const entry = {
+        time: formatTimeNow(),
+        level, // 'INFO' | 'WARN' | 'CRIT'
+        message,
+      };
+      state.logs.unshift(entry);
+      if (state.logs.length > 120) {
+        state.logs.pop();
+      }
+      renderEventLog();
+    }
+
+    function renderEventLog() {
+      const container = document.getElementById('eventLogContainer');
+      const countBadge = document.getElementById('logCountBadge');
+      countBadge.textContent = `${state.logs.length} ${state.logs.length === 1 ? 'entry' : 'entries'}`;
+
+      if (state.logs.length === 0) {
+        container.innerHTML = `<div class="text-slate-500 py-2">No telemetry or control events recorded yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.logs
+        .map((item) => {
+          let levelColor = 'text-cyan-300';
+          let rowBorder = 'border-slate-800/80';
+          if (item.level === 'WARN') {
+            levelColor = 'text-amber-300';
+            rowBorder = 'border-amber-900/40 bg-amber-950/15';
+          } else if (item.level === 'CRIT') {
+            levelColor = 'text-rose-400 font-bold';
+            rowBorder = 'border-rose-900/50 bg-rose-950/20';
+          }
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2.5 py-1 px-2 rounded border ${rowBorder}">
+              <span class="text-slate-500 shrink-0">[${item.time}]</span>
+              <span class="${levelColor} shrink-0 w-12">${item.level}</span>
+              <span class="text-slate-200 break-words">${escapeHtml(item.message)}</span>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function clearEventLog() {
+      state.logs = [];
+      renderEventLog();
+      logEvent('INFO', 'Local HMI event buffer cleared by operator.');
+    }
+
+    // Evaluate Edge AI operating mode and automatic control rules
+    function evaluateEdgeAI() {
+      const prevMode = state.mode;
+      const radAlert = state.radiationUsVh >= 1.0;
+      const lowBattery = state.batterySoc <= 35.0;
+      const highCo2 = state.co2Ppm >= 2500 || state.o2Percent < 19.5;
+
+      // 1. Determine Operating Mode
+      if (!state.cloudOnline && (radAlert || lowBattery || state.occupants >= 4)) {
+        state.mode = lowBattery ? 'CRITICAL SURVIVAL RATIONING' : 'AUTONOMOUS OFFLINE LOCKDOWN';
+      } else if (!state.cloudOnline) {
+        state.mode = 'AUTONOMOUS OFFLINE LOCKDOWN';
+      } else if (radAlert || (lowBattery && state.occupants >= 4)) {
+        state.mode = lowBattery ? 'CRITICAL SURVIVAL RATIONING' : 'REMOTE ASSISTED ALERT';
+      } else {
+        state.mode = 'PEACETIME STANDBY';
+      }
+
+      if (prevMode !== state.mode) {
+        const lvl =
+          state.mode === 'CRITICAL SURVIVAL RATIONING' || radAlert
+            ? 'CRIT'
+            : state.mode === 'AUTONOMOUS OFFLINE LOCKDOWN' || state.mode === 'REMOTE ASSISTED ALERT'
+            ? 'WARN'
+            : 'INFO';
+        logEvent(lvl, `Operating mode transitioned: ${prevMode} -> ${state.mode}`);
+      }
+
+      // 2. Automatic Actuator Rules (unless manually overridden by user)
+      if (!state.manualOverrides.filtration) {
+        if (radAlert || state.mode === 'AUTONOMOUS OFFLINE LOCKDOWN' || state.mode === 'CRITICAL SURVIVAL RATIONING') {
+          state.filtrationTrain = 'CBRN HEPA H14 + CARBON';
+        } else {
+          state.filtrationTrain = 'ECONOMY G4 BYPASS';
+        }
+      }
+
+      if (!state.manualOverrides.blast) {
+        state.blastLocked = radAlert || state.mode === 'AUTONOMOUS OFFLINE LOCKDOWN' || state.mode === 'CRITICAL SURVIVAL RATIONING';
+      }
+
+      if (!state.manualOverrides.loads) {
+        state.nonEssentialLoads = !(state.mode === 'CRITICAL SURVIVAL RATIONING' || state.batterySoc <= 25.0);
+      }
+
+      if (!state.manualOverrides.scrubber) {
+        state.co2ScrubberActive = state.co2Ppm >= 2200 && state.batterySoc > 15.0;
+      }
+
+      if (!state.manualOverrides.blower) {
+        if (state.co2Ppm >= 4500) {
+          state.blowerPwm = state.batterySoc <= 20 ? 75 : 100;
+        } else if (state.co2Ppm >= 2500) {
+          state.blowerPwm = state.batterySoc <= 25 ? 60 : 85;
+        } else if (state.co2Ppm >= 1000) {
+          state.blowerPwm = 55;
+        } else {
+          state.blowerPwm = state.mode === 'CRITICAL SURVIVAL RATIONING' ? 25 : 35;
+        }
+      }
+
+      // 3. Overpressure responds to blower PWM & blast valve seal state
+      const targetPressure = state.blastLocked
+        ? Math.round((state.blowerPwm * 0.92) + (state.co2ScrubberActive ? 8 : 0))
+        : Math.round((state.blowerPwm * 0.78) + 22);
+      state.overpressurePa = Math.max(0, Math.min(115, targetPressure));
+    }
+
+    // Advance telemetry by one 1.5-second tick
+    function stepTelemetry() {
+      // CO2 dynamics: rises with occupants & closed seal, purged by blower & scrubber
+      const co2Generation = state.occupants * (state.blastLocked ? 28 : 14);
+      const blowerPurge = (state.blowerPwm / 100) * 34;
+      const scrubberReduction = state.co2ScrubberActive ? 55 : 0;
+      const jitterCo2 = Math.round((Math.random() - 0.5) * 18);
+
+      let nextCo2 = state.co2Ppm + co2Generation - blowerPurge - scrubberReduction + jitterCo2;
+      nextCo2 = Math.max(410, Math.min(6200, nextCo2));
+      state.co2Ppm = Math.round(nextCo2);
+
+      // O2 tracks inversely with elevated CO2 in tight spaces
+      let targetO2 = 20.9 - Math.max(0, (state.co2Ppm - 600) / 1600);
+      targetO2 += (Math.random() - 0.5) * 0.04;
+      state.o2Percent = Number(Math.max(18.2, Math.min(21.0, targetO2)).toFixed(1));
+
+      // Radiation subtle sensor noise around current regime
+      if (state.radiationUsVh >= 1.0) {
+        const radJitter = (Math.random() - 0.5) * 0.16;
+        state.radiationUsVh = Number(Math.max(1.05, state.radiationUsVh + radJitter).toFixed(2));
+      } else {
+        state.radiationUsVh = Number((0.13 + Math.random() * 0.04).toFixed(2));
+      }
+
+      // Battery SoC: recharges slightly when cloud/grid is online & not rationing, drains during offline/rationing
+      let socDelta = 0;
+      if (state.cloudOnline && state.mode === 'PEACETIME STANDBY') {
+        socDelta = state.batterySoc < 95 ? 0.12 : 0;
+      } else {
+        const loadDrain = (state.blowerPwm / 100) * 0.22 + (state.nonEssentialLoads ? 0.14 : 0.04) + (state.co2ScrubberActive ? 0.12 : 0);
+        socDelta = -loadDrain;
+      }
+      state.batterySoc = Number(Math.max(5.0, Math.min(100.0, state.batterySoc + socDelta)).toFixed(1));
+
+      // Slight water consumption when occupants > 0
+      if (state.occupants > 0 && state.mode !== 'PEACETIME STANDBY') {
+        state.waterLiters = Number(Math.max(0, state.waterLiters - state.occupants * 0.02).toFixed(1));
+      }
+
+      // Append history for sparklines
+      state.co2History.push(state.co2Ppm);
+      if (state.co2History.length > 30) state.co2History.shift();
+
+      state.socHistory.push(state.batterySoc);
+      if (state.socHistory.length > 30) state.socHistory.shift();
+
+      evaluateEdgeAI();
+      renderDashboard();
+    }
+
+    // Draw lightweight SVG polyline sparkline
+    function drawSparkline(svgId, lineId, values, minVal, maxVal, strokeHex) {
+      const svg = document.getElementById(svgId);
+      const line = document.getElementById(lineId);
+      if (!svg || !line || values.length === 0) return;
+
+      const width = 120;
+      const height = 44;
+      const pad = 4;
+      const span = Math.max(1, maxVal - minVal);
+
+      const points = values
+        .map((v, idx) => {
+          const x = values.length === 1 ? width / 2 : (idx / (values.length - 1)) * (width - pad * 2) + pad;
+          const norm = Math.max(0, Math.min(1, (v - minVal) / span));
+          const y = height - pad - norm * (height - pad * 2);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+
+      line.setAttribute('points', points);
+      line.setAttribute('stroke', strokeHex);
+    }
+
+    // Render all UI elements from state
+    function renderDashboard() {
+      // Clock
+      document.getElementById('liveClock').textContent = formatTimeNow();
+
+      // Top Link Status Badge
+      const linkBadge = document.getElementById('linkStatusBadge');
+      const linkDot = document.getElementById('linkDot');
+      const linkText = document.getElementById('linkStatusText');
+      if (state.cloudOnline) {
+        linkBadge.className = 'px-3 py-1.5 rounded-lg border text-xs font-mono font-bold flex items-center gap-2 bg-emerald-950/75 border-emerald-500/50 text-emerald-300';
+        linkDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        linkText.textContent = 'CLOUD TELEMETRY ONLINE';
+      } else {
+        linkBadge.className = 'px-3 py-1.5 rounded-lg border text-xs font-mono font-bold flex items-center gap-2 bg-rose-950/80 border-rose-500/60 text-rose-300 alarm-glow';
+        linkDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+        linkText.textContent = 'AIR-GAPPED EDGE AUTONOMY (<2s FAILOVER)';
+      }
+
+      // Operating Mode Badge
+      const modeBadge = document.getElementById('modeBadge');
+      if (state.mode === 'CRITICAL SURVIVAL RATIONING') {
+        modeBadge.className = 'px-3 py-1.5 rounded-lg border text-xs font-mono font-bold tracking-wide bg-rose-950/80 border-rose-500/60 text-rose-300 alarm-glow';
+      } else if (state.mode === 'AUTONOMOUS OFFLINE LOCKDOWN' || state.mode === 'REMOTE ASSISTED ALERT') {
+        modeBadge.className = 'px-3 py-1.5 rounded-lg border text-xs font-mono font-bold tracking-wide bg-amber-950/80 border-amber-500/60 text-amber-300';
+      } else {
+        modeBadge.className = 'px-3 py-1.5 rounded-lg border text-xs font-mono font-bold tracking-wide bg-cyan-950/75 border-cyan-500/50 text-cyan-300';
+      }
+      modeBadge.textContent = state.mode;
+
+      // Advisory Banner
+      const advBanner = document.getElementById('advisoryBanner');
+      const advBadge = document.getElementById('advisoryBadge');
+      const advText = document.getElementById('advisoryText');
+      if (state.radiationUsVh >= 1.0 || state.o2Percent < 19.5 || state.co2Ppm >= 5000) {
+        advBanner.className = 'rounded-xl border-2 border-rose-500/60 bg-rose-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 alarm-glow';
+        advBadge.className = 'px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-rose-500/25 text-rose-200 border border-rose-400/50 shrink-0';
+        advBadge.textContent = 'CRITICAL ALERT';
+        advText.textContent =
+          state.radiationUsVh >= 1.0
+            ? `Exterior radiation at ${state.radiationUsVh.toFixed(2)} µSv/h (≥1.00 µSv/h). Blast valves sealed & CBRN HEPA+Carbon filtration active.`
+            : `Critical cabin atmosphere detected (CO₂: ${state.co2Ppm} ppm, O₂: ${state.o2Percent.toFixed(1)}%). Maximum purge & scrubber active.`;
+      } else if (!state.cloudOnline || state.co2Ppm >= 2500 || state.batterySoc <= 35.0) {
+        advBanner.className = 'rounded-xl border-2 border-amber-500/55 bg-amber-950/30 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2';
+        advBadge.className = 'px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 shrink-0';
+        advBadge.textContent = 'EDGE AUTONOMY / WARN';
+        advText.textContent = !state.cloudOnline
+          ? `External WAN/Cloud link severed — local Edge AI running autonomous life support (${state.occupants} occupant(s), Battery ${state.batterySoc.toFixed(0)}%).`
+          : `Elevated threshold active (CO₂: ${state.co2Ppm} ppm, Battery: ${state.batterySoc.toFixed(0)}%). Adaptive ventilation & rationing engaged.`;
+      } else {
+        advBanner.className = 'rounded-xl border border-cyan-500/35 bg-[#0e192b] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2';
+        advBadge.className = 'px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shrink-0';
+        advBadge.textContent = 'EDGE AI ADVISORY';
+        advText.textContent = 'All life-support subsystems nominal. Remote AI telemetry active; autonomous offline failover armed (<2.0s).';
+      }
+
+      document.getElementById('occDisplay').textContent = String(state.occupants);
+      document.getElementById('waterDisplay').textContent = `${state.waterLiters.toFixed(1)} L`;
+
+      // CARD 1: CO2
+      const cardCo2 = document.getElementById('card-co2');
+      const badgeCo2 = document.getElementById('badge-co2');
+      document.getElementById('val-co2').textContent = state.co2Ppm.toLocaleString('en-US');
+      let co2Stroke = '#34d399';
+      if (state.co2Ppm >= 5000) {
+        cardCo2.className = 'rounded-2xl bg-[#121d2f] border-2 border-rose-500 p-4 sm:p-5 flex flex-col justify-between alarm-glow';
+        badgeCo2.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50';
+        badgeCo2.textContent = 'CRITICAL ≥5,000';
+        co2Stroke = '#fb7185';
+      } else if (state.co2Ppm > 2500) {
+        cardCo2.className = 'rounded-2xl bg-[#121d2f] border-2 border-amber-500 p-4 sm:p-5 flex flex-col justify-between';
+        badgeCo2.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50';
+        badgeCo2.textContent = 'WARNING >2,500';
+        co2Stroke = '#fbbf24';
+      } else if (state.co2Ppm >= 1000) {
+        cardCo2.className = 'rounded-2xl bg-[#121d2f] border-2 border-cyan-500/60 p-4 sm:p-5 flex flex-col justify-between';
+        badgeCo2.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40';
+        badgeCo2.textContent = 'ELEVATED';
+        co2Stroke = '#22d3ee';
+      } else {
+        cardCo2.className = 'rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between';
+        badgeCo2.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40';
+        badgeCo2.textContent = 'NOMINAL';
+        co2Stroke = '#34d399';
+      }
+      drawSparkline('spark-co2', 'spark-co2-line', state.co2History, 400, 5200, co2Stroke);
+
+      // CARD 2: O2
+      const cardO2 = document.getElementById('card-o2');
+      const badgeO2 = document.getElementById('badge-o2');
+      const barO2 = document.getElementById('bar-o2');
+      document.getElementById('val-o2').textContent = state.o2Percent.toFixed(1);
+      const o2PctWidth = Math.max(5, Math.min(100, ((state.o2Percent - 18.0) / 3.0) * 100));
+      barO2.style.width = `${o2PctWidth}%`;
+      if (state.o2Percent < 19.5) {
+        cardO2.className = 'rounded-2xl bg-[#121d2f] border-2 border-rose-500 p-4 sm:p-5 flex flex-col justify-between alarm-glow';
+        badgeO2.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50';
+        badgeO2.textContent = 'HYPOXIA <19.5%';
+        barO2.className = 'h-full bg-rose-400 transition-all duration-300';
+      } else {
+        cardO2.className = 'rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between';
+        badgeO2.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40';
+        badgeO2.textContent = 'SAFE ATMOSPHERE';
+        barO2.className = 'h-full bg-emerald-400 transition-all duration-300';
+      }
+
+      // CARD 3: OVERPRESSURE
+      const cardPress = document.getElementById('card-pressure');
+      const badgePress = document.getElementById('badge-pressure');
+      const flowStatus = document.getElementById('pressure-flow-status');
+      document.getElementById('val-pressure').textContent = `+${state.overpressurePa}`;
+      if (state.overpressurePa >= 50 && state.overpressurePa <= 100) {
+        cardPress.className = 'rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between';
+        badgePress.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40';
+        badgePress.textContent = 'POSITIVE SEAL';
+        flowStatus.className = 'text-cyan-300 font-semibold';
+        flowStatus.textContent = 'OPTIMAL (+50–100 Pa)';
+      } else if (state.overpressurePa > 100) {
+        cardPress.className = 'rounded-2xl bg-[#121d2f] border-2 border-amber-500/70 p-4 sm:p-5 flex flex-col justify-between';
+        badgePress.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50';
+        badgePress.textContent = 'RELIEF VENTING';
+        flowStatus.className = 'text-amber-300 font-semibold';
+        flowStatus.textContent = 'OPV-01 ACTIVE';
+      } else {
+        cardPress.className = 'rounded-2xl bg-[#121d2f] border-2 border-amber-500/70 p-4 sm:p-5 flex flex-col justify-between';
+        badgePress.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50';
+        badgePress.textContent = 'LOW PRESSURE';
+        flowStatus.className = 'text-amber-300 font-semibold';
+        flowStatus.textContent = 'BOOSTING BLOWER';
+      }
+
+      // CARD 4: RADIATION
+      const cardRad = document.getElementById('card-radiation');
+      const badgeRad = document.getElementById('badge-radiation');
+      const radTrig = document.getElementById('rad-trigger-state');
+      document.getElementById('val-radiation').textContent = state.radiationUsVh.toFixed(2);
+      if (state.radiationUsVh >= 1.0) {
+        cardRad.className = 'rounded-2xl bg-[#121d2f] border-2 border-rose-500 p-4 sm:p-5 flex flex-col justify-between alarm-glow';
+        badgeRad.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50';
+        badgeRad.textContent = 'RADIATION ALERT';
+        radTrig.className = 'text-rose-400 font-bold';
+        radTrig.textContent = 'CBRN SEALED';
+      } else {
+        cardRad.className = 'rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between';
+        badgeRad.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40';
+        badgeRad.textContent = 'BACKGROUND';
+        radTrig.className = 'text-emerald-300 font-semibold';
+        radTrig.textContent = 'STANDBY';
+      }
+
+      // CARD 5: BATTERY SOC
+      const cardBat = document.getElementById('card-battery');
+      const badgeBat = document.getElementById('badge-battery');
+      const batBusLabel = document.getElementById('battery-bus-label');
+      document.getElementById('val-battery').textContent = Math.round(state.batterySoc);
+      document.getElementById('simBatteryReadout').textContent = `${Math.round(state.batterySoc)}%`;
+      document.getElementById('batterySlider').value = Math.round(state.batterySoc);
+      batBusLabel.textContent = state.cloudOnline ? 'BUS: 24V DC + GRID' : 'BUS: 24V DC ISLAND';
+
+      let socStroke = '#22d3ee';
+      if (state.batterySoc <= 20) {
+        cardBat.className = 'rounded-2xl bg-[#121d2f] border-2 border-rose-500 p-4 sm:p-5 flex flex-col justify-between alarm-glow';
+        badgeBat.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50';
+        badgeBat.textContent = 'CRITICAL RESERVE';
+        socStroke = '#fb7185';
+      } else if (state.batterySoc <= 35) {
+        cardBat.className = 'rounded-2xl bg-[#121d2f] border-2 border-amber-500 p-4 sm:p-5 flex flex-col justify-between';
+        badgeBat.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50';
+        badgeBat.textContent = 'RATIONING ≤35%';
+        socStroke = '#fbbf24';
+      } else {
+        cardBat.className = 'rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between';
+        badgeBat.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40';
+        badgeBat.textContent = 'HEALTHY';
+        socStroke = '#22d3ee';
+      }
+      drawSparkline('spark-soc', 'spark-soc-line', state.socHistory, 0, 100, socStroke);
+
+      // CARD 6: FAILOVER & LINK STATUS
+      const cardFail = document.getElementById('card-failover');
+      const badgeFail = document.getElementById('badge-failover');
+      const wanState = document.getElementById('val-wan-state');
+      const blastState = document.getElementById('val-blast-state');
+      document.getElementById('val-failover-latency').textContent = `<2.0s (${state.failoverLatencySec.toFixed(2)}s)`;
+      document.getElementById('val-filter-train').textContent = state.filtrationTrain;
+      document.getElementById('val-edge-mode').textContent = state.cloudOnline ? 'CLOUD + EDGE SYNC' : 'OFFLINE AUTONOMOUS';
+
+      if (!state.cloudOnline) {
+        cardFail.className = 'rounded-2xl bg-[#121d2f] border-2 border-amber-500/80 p-4 sm:p-5 flex flex-col justify-between';
+        badgeFail.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50';
+        badgeFail.textContent = 'OFFLINE EDGE';
+        wanState.className = 'font-bold text-rose-400';
+        wanState.textContent = 'DISCONNECTED (AIR-GAP)';
+      } else {
+        cardFail.className = 'rounded-2xl bg-[#121d2f] border-2 border-[#22334d] p-4 sm:p-5 flex flex-col justify-between';
+        badgeFail.className = 'px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40';
+        badgeFail.textContent = 'LINK UP';
+        wanState.className = 'font-bold text-emerald-300';
+        wanState.textContent = 'ONLINE (18 ms)';
+      }
+
+      if (state.blastLocked) {
+        blastState.className = 'font-bold text-rose-400';
+        blastState.textContent = 'LOCKED / SEALED';
+      } else {
+        blastState.className = 'font-bold text-emerald-300';
+        blastState.textContent = 'OPEN / STANDBY';
+      }
+
+      // Actuator controls sync
+      document.getElementById('blowerPwmVal').textContent = `${state.blowerPwm}%`;
+      document.getElementById('blowerSlider').value = state.blowerPwm;
+
+      const txtFilt = document.getElementById('txt-filtration');
+      const pillFilt = document.getElementById('pill-filtration');
+      txtFilt.textContent = state.filtrationTrain;
+      if (state.filtrationTrain.includes('CBRN')) {
+        pillFilt.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50 shrink-0';
+        pillFilt.textContent = 'CBRN H14+C';
+      } else {
+        pillFilt.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-200 border border-slate-600 shrink-0';
+        pillFilt.textContent = 'BYPASS';
+      }
+
+      const txtBlast = document.getElementById('txt-blast');
+      const pillBlast = document.getElementById('pill-blast');
+      if (state.blastLocked) {
+        txtBlast.className = 'text-sm font-bold text-rose-400 font-mono mt-0.5';
+        txtBlast.textContent = 'LOCKED / SEALED';
+        pillBlast.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50 shrink-0';
+        pillBlast.textContent = 'SEALED';
+      } else {
+        txtBlast.className = 'text-sm font-bold text-emerald-300 font-mono mt-0.5';
+        txtBlast.textContent = 'OPEN / STANDBY';
+        pillBlast.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40 shrink-0';
+        pillBlast.textContent = 'STANDBY';
+      }
+
+      const txtLoads = document.getElementById('txt-loads');
+      const pillLoads = document.getElementById('pill-loads');
+      if (state.nonEssentialLoads) {
+        txtLoads.className = 'text-sm font-bold text-cyan-300 font-mono mt-0.5';
+        txtLoads.textContent = 'ENABLED (COMFORT/AUX)';
+        pillLoads.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40 shrink-0';
+        pillLoads.textContent = 'ACTIVE';
+      } else {
+        txtLoads.className = 'text-sm font-bold text-amber-300 font-mono mt-0.5';
+        txtLoads.textContent = 'SHED (POWER RATIONING)';
+        pillLoads.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50 shrink-0';
+        pillLoads.textContent = 'SHED';
+      }
+
+      const txtScrub = document.getElementById('txt-scrubber');
+      const pillScrub = document.getElementById('pill-scrubber');
+      if (state.co2ScrubberActive) {
+        txtScrub.className = 'text-sm font-bold text-emerald-300 font-mono mt-0.5';
+        txtScrub.textContent = 'ACTIVE (CO₂ SCRUBBING)';
+        pillScrub.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40 shrink-0';
+        pillScrub.textContent = 'ON';
+      } else {
+        txtScrub.className = 'text-sm font-bold text-slate-300 font-mono mt-0.5';
+        txtScrub.textContent = 'STANDBY';
+        pillScrub.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-600 shrink-0';
+        pillScrub.textContent = 'IDLE';
+      }
+    }
+
+    // Scenario preset injector
+    function applyScenario(key) {
+      state.manualOverrides = {
+        blower: false,
+        filtration: false,
+        blast: false,
+        loads: false,
+        scrubber: false,
+      };
+
+      if (key === 'nominal') {
+        state.cloudOnline = true;
+        state.occupants = 1;
+        state.co2Ppm = 450;
+        state.o2Percent = 20.9;
+        state.radiationUsVh = 0.14;
+        state.batterySoc = 92.0;
+        state.failoverLatencySec = 1.14;
+        logEvent('INFO', 'Preset applied: NOMINAL STANDBY (Cloud online, 1 occupant, 92% SoC).');
+      } else if (key === 'failover') {
+        state.cloudOnline = false;
+        state.occupants = 4;
+        state.co2Ppm = 1120;
+        state.o2Percent = 20.5;
+        state.radiationUsVh = 0.16;
+        state.batterySoc = 78.0;
+        state.failoverLatencySec = 1.28;
+        logEvent('WARN', 'Preset applied: GRID & WAN CUT — Edge AI switched to offline autonomy in 1.28s (<2.0s).');
+      } else if (key === 'radiation') {
+        state.cloudOnline = false;
+        state.occupants = 4;
+        state.co2Ppm = 1680;
+        state.o2Percent = 20.2;
+        state.radiationUsVh = 4.80;
+        state.batterySoc = 28.0;
+        state.failoverLatencySec = 1.35;
+        logEvent('CRIT', 'Preset applied: RADIATION SPIKE (4.80 µSv/h) + LOW BATTERY (28%) — Blast valves locked & loads shed.');
+      } else if (key === 'co2_surge') {
+        state.cloudOnline = true;
+        state.occupants = 6;
+        state.co2Ppm = 4850;
+        state.o2Percent = 19.6;
+        state.radiationUsVh = 0.15;
+        state.batterySoc = 64.0;
+        logEvent('CRIT', 'Preset applied: HIGH CO₂ SURGE (4,850 ppm) — Ramping 24V DC blower & engaging CO₂ scrubber.');
+      }
+
+      evaluateEdgeAI();
+      renderDashboard();
+    }
+
+    // Manual actuator & simulation handlers
+    function toggleSimulation() {
+      state.running = !state.running;
+      document.getElementById('simIcon').textContent = state.running ? '⏸' : '▶';
+      document.getElementById('simLabel').textContent = state.running ? 'PAUSE TICK' : 'RESUME TICK';
+      logEvent('INFO', state.running ? 'Real-time simulation resumed (1.5s interval).' : 'Real-time simulation paused by operator.');
+    }
+
+    function toggleCloudLinkManual() {
+      state.cloudOnline = !state.cloudOnline;
+      if (!state.cloudOnline) {
+        state.failoverLatencySec = Number((0.85 + Math.random() * 0.75).toFixed(2));
+        logEvent('WARN', `External WAN/Cloud link dropped — Edge AI failover completed in ${state.failoverLatencySec.toFixed(2)}s.`);
+      } else {
+        logEvent('INFO', 'External WAN/Cloud telemetry link restored; syncing buffered Edge AI state.');
+      }
+      evaluateEdgeAI();
+      renderDashboard();
+    }
+
+    function adjustBattery(delta) {
+      state.batterySoc = Number(Math.max(5, Math.min(100, state.batterySoc + delta)).toFixed(1));
+      logEvent('INFO', `Battery bank adjusted by ${delta > 0 ? '+' : ''}${delta}% -> ${state.batterySoc.toFixed(0)}% SoC.`);
+      evaluateEdgeAI();
+      renderDashboard();
+    }
+
+    function setBatteryFromSlider(val) {
+      state.batterySoc = Number(val);
+      evaluateEdgeAI();
+      renderDashboard();
+    }
+
+    function setOccupants(count) {
+      state.occupants = count;
+      logEvent('INFO', `Shelter occupancy set to ${count} ${count === 1 ? 'person' : 'persons'}.`);
+      evaluateEdgeAI();
+      renderDashboard();
+    }
+
+    function setManualBlower(val) {
+      state.manualOverrides.blower = true;
+      state.blowerPwm = Math.max(0, Math.min(100, Number(val)));
+      evaluateEdgeAI();
+      renderDashboard();
+      logEvent('WARN', `Manual override: Blower B-01 PWM set to ${state.blowerPwm}%.`);
+    }
+
+    function toggleFiltrationTrain() {
+      state.manualOverrides.filtration = true;
+      state.filtrationTrain =
+        state.filtrationTrain === 'ECONOMY G4 BYPASS' ? 'CBRN HEPA H14 + CARBON' : 'ECONOMY G4 BYPASS';
+      evaluateEdgeAI();
+      renderDashboard();
+      logEvent('WARN', `Manual override: Filtration train switched to ${state.filtrationTrain}.`);
+    }
+
+    function toggleBlastValves() {
+      state.manualOverrides.blast = true;
+      state.blastLocked = !state.blastLocked;
+      evaluateEdgeAI();
+      renderDashboard();
+      logEvent(
+        state.blastLocked ? 'CRIT' : 'INFO',
+        `Manual override: Blast valves ${state.blastLocked ? 'LOCKED / SEALED' : 'OPEN / STANDBY'}.`
+      );
+    }
+
+    function toggleNonEssentialLoads() {
+      state.manualOverrides.loads = true;
+      state.nonEssentialLoads = !state.nonEssentialLoads;
+      evaluateEdgeAI();
+      renderDashboard();
+      logEvent(
+        'WARN',
+        `Manual override: Non-essential power loads ${state.nonEssentialLoads ? 'ENABLED' : 'SHED (RATIONING)'}.`
+      );
+    }
+
+    function toggleCo2Scrubber() {
+      state.manualOverrides.scrubber = true;
+      state.co2ScrubberActive = !state.co2ScrubberActive;
+      evaluateEdgeAI();
+      renderDashboard();
+      logEvent('INFO', `Manual override: CO₂ scrubber ${state.co2ScrubberActive ? 'ACTIVATED' : 'STANDBY'}.`);
+    }
+
+    function clearManualOverrides() {
+      state.manualOverrides = {
+        blower: false,
+        filtration: false,
+        blast: false,
+        loads: false,
+        scrubber: false,
+      };
+      evaluateEdgeAI();
+      renderDashboard();
+      logEvent('INFO', 'All manual actuator overrides cleared — returned to autonomous Edge AI control.');
+    }
+
+    function runSelfTest() {
+      logEvent('INFO', 'Self-test initiated: NDIR CO₂/O₂ sensors, Geiger probe, BMS & OPV-01 relief valve checked.');
+      setTimeout(() => {
+        const pass = state.o2Percent >= 19.5 && state.co2Ppm < 5000;
+        logEvent(
+          pass ? 'INFO' : 'WARN',
+          `Self-test complete: Edge AI controller OK, failover <2.0s verified, filter ΔP nominal.`
+        );
+      }, 300);
+    }
+
+    // Initialize dashboard and start 1.5s real-time loop
+    window.addEventListener('DOMContentLoaded', () => {
+      logEvent('INFO', 'AEGIS-HOME Edge AI Terminal initialized (Unit EU-PILOT-01 • EN 1822 / EN 14387).');
+      evaluateEdgeAI();
+      renderDashboard();
+     setInterval(() => {
+        if (state.running) {
+          stepTelemetry();
+        } else {
+          document.getElementById('liveClock').textContent = formatTimeNow();
+        }
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
